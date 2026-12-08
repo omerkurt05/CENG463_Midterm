@@ -1,0 +1,11 @@
+{
+  "model": "gradient_boosting",
+  "params": {
+    "n_estimators": 300,
+    "learning_rate": 0.3
+  },
+  "selection_metric": "macro_f1",
+  "note": "",
+  "cv_macro_f1": 0.6369500267199546,
+  "cv_macro_f1_sd": 0.006927238284697898
+}

@@ -1,0 +1,11 @@
+{
+  "model": "adaboost",
+  "params": {
+    "n_estimators": 300,
+    "learning_rate": 1.0
+  },
+  "selection_metric": "macro_f1",
+  "note": "",
+  "cv_macro_f1": 0.6060921067917987,
+  "cv_macro_f1_sd": 0.012396008690339917
+}

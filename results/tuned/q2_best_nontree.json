@@ -1,0 +1,8 @@
+{
+  "model": "naive_bayes",
+  "params": {
+    "representation": "gaussian",
+    "smoothing": 1e-09
+  },
+  "chosen_by": "validation macro-F1 among tuned Q2 models"
+}

@@ -1,0 +1,14 @@
+{
+  "model": "tree",
+  "params": {
+    "criterion": "gini",
+    "max_depth": null,
+    "min_samples_leaf": 10,
+    "ccp_alpha": 0.001,
+    "class_weight": "balanced"
+  },
+  "selection_metric": "macro_f1",
+  "note": "",
+  "cv_macro_f1": 0.6584531582159866,
+  "cv_macro_f1_sd": 0.03269237795296414
+}

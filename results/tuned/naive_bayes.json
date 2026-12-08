@@ -1,0 +1,11 @@
+{
+  "model": "naive_bayes",
+  "params": {
+    "representation": "gaussian",
+    "smoothing": 1e-09
+  },
+  "selection_metric": "macro_f1",
+  "note": "",
+  "cv_macro_f1": 0.6408691043859471,
+  "cv_macro_f1_sd": 0.007068810569251451
+}

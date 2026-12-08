@@ -1,0 +1,11 @@
+{
+  "model": "knn",
+  "params": {
+    "n_neighbors": 5,
+    "weights": "uniform"
+  },
+  "selection_metric": "macro_f1",
+  "note": "",
+  "cv_macro_f1": 0.6105578352326336,
+  "cv_macro_f1_sd": 0.01240451354870833
+}

@@ -1,0 +1,8 @@
+{
+  "model": "dummy",
+  "params": {},
+  "selection_metric": "macro_f1",
+  "note": "",
+  "cv_macro_f1": 0.4689402684450498,
+  "cv_macro_f1_sd": 2.747518776953577e-05
+}

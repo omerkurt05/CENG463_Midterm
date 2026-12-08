@@ -1,0 +1,84 @@
+{
+  "candidates": {
+    "Logistic regression": {
+      "model": "logreg",
+      "params": {
+        "C": 10,
+        "class_weight": "balanced"
+      }
+    },
+    "Naive Bayes": {
+      "model": "naive_bayes",
+      "params": {
+        "representation": "gaussian",
+        "smoothing": 1e-09
+      }
+    },
+    "k-NN": {
+      "model": "knn",
+      "params": {
+        "n_neighbors": 5,
+        "weights": "uniform"
+      }
+    },
+    "Decision tree": {
+      "model": "tree",
+      "params": {
+        "criterion": "gini",
+        "max_depth": null,
+        "min_samples_leaf": 10,
+        "ccp_alpha": 0.001,
+        "class_weight": "balanced"
+      }
+    },
+    "Random forest": {
+      "model": "random_forest",
+      "params": {
+        "n_estimators": 200,
+        "max_depth": 16,
+        "max_features": 0.5,
+        "class_weight": "balanced_subsample"
+      }
+    },
+    "Gradient Boosting": {
+      "model": "gradient_boosting",
+      "params": {
+        "n_estimators": 300,
+        "learning_rate": 0.3
+      }
+    }
+  },
+  "weights": {
+    "performance": 0.4,
+    "robustness": 0.2,
+    "interpretability": 0.15,
+    "cost": 0.15,
+    "simplicity": 0.1
+  },
+  "interpretability": {
+    "Logistic regression": 4,
+    "Naive Bayes": 4,
+    "k-NN": 2,
+    "Decision tree": 3,
+    "Random forest": 2,
+    "Gradient Boosting": 2
+  },
+  "simplicity": {
+    "Logistic regression": 5,
+    "Naive Bayes": 5,
+    "k-NN": 4,
+    "Decision tree": 4,
+    "Random forest": 3,
+    "Gradient Boosting": 3
+  },
+  "normalisation": "min-max per criterion, cost on log10 scale and inverted",
+  "selected_model": "Naive Bayes",
+  "validation_scores": {
+    "Logistic regression": 0.5894,
+    "Naive Bayes": 0.759,
+    "k-NN": 0.3765,
+    "Decision tree": 0.6628,
+    "Random forest": 0.3892,
+    "Gradient Boosting": 0.2565
+  }
+}

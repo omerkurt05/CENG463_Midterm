@@ -1,0 +1,11 @@
+{
+  "model": "logreg",
+  "params": {
+    "C": 10,
+    "class_weight": "balanced"
+  },
+  "selection_metric": "macro_f1",
+  "note": "",
+  "cv_macro_f1": 0.608268524114261,
+  "cv_macro_f1_sd": 0.0034553793945152236
+}
