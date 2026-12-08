@@ -1,0 +1,486 @@
+% CENG 463 - Machine Learning - Homework
+% Compile from the report/ folder (figures and tables are read from ../results/).
+% Overleaf: upload the whole CENG463_Midterm folder (or at least report/ and results/) keeping the structure,
+% then set report/main.tex as the main document.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage[strings]{underscore} % pandas-generated tables contain plain underscores
+
+\graphicspath{{../results/figures/}{results/figures/}}
+\newcommand{\tablefile}[1]{\IfFileExists{../results/tables/#1}{\input{../results/tables/#1}}{\input{results/tables/#1}}}
+% Placeholder for text that still have to written; remove the macro uses when done.
+\newcommand{\TODO}[1]{\textcolor{red}{\textbf{[TODO:} #1\textbf{]}}}
+
+\title{CENG 463 - Machine Learning\\Homework Examination}
+\author{Ömer Kurt \\ Student ID: 310201016}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Code repository:} \TODO{GitHub link}\\
+\textbf{Reproduction:} see Section~\ref{sec:repro} and \texttt{README.md}.
+
+%=====================================================================
+\section{Introduction, research questions and datasets}
+%=====================================================================
+This study analyses one classification task and one regression task under a leakage-free split setup. The data partitions remain fixed across experiments; hyperparameters are tuned only by 5-fold cross-validation on the training split, and final models run once on the test split. Five research questions structure the report:
+\begin{itemize}[noitemsep]
+\item \textbf{Q1, Data preparation and leakage:} How do data anomalies and splitting strategies affect preprocessing on imbalanced classification data, and how severely does leakage skew evaluation?
+\item \textbf{Q2, Classification and class imbalance:} How do logistic regression, Naive Bayes, and k-nearest neighbours behave under class imbalance, what trade-offs follow imbalance interventions, and which validation errors arise?
+\item \textbf{Q3, Regression, complexity, and regularisation:} How do polynomial degree, tree depth, and L1/L2 penalties shape overfitting and collinearity when predicting censored house prices?
+\item \textbf{Q4, Trees and ensembles:} How do single decision trees compare against random forests, AdaBoost, and Gradient Boosting in bias-variance trade-off and speed, and why do built-in and permutation importance scores diverge?
+\item \textbf{Q5, Robustness, uncertainty, and model selection:} How stable are the frozen models under 5-fold CV and numeric noise, what do paired bootstrap intervals show, and does the pre-registered selection rule hold on the test split?
+\end{itemize}
+Table~1 summarises the two datasets analysed in this report.
+
+\begin{table}[H]
+\centering
+\caption{Datasets used in this study.}
+\begin{tabular}{lll}
+\toprule
+ & Classification (Q1, Q2, Q4, Q5) & Regression (Q3) \\
+\midrule
+Dataset & Bank Marketing, \texttt{bank-full.csv} & California Housing (1990 census) \\
+Source & UCI ML Repository, id 222 \cite{moro2011} & Géron's \texttt{housing.csv} \cite{geron} \\
+Rows / inputs & 45{,}211 / 16 & 20{,}640 / 9 \\
+Target & \texttt{y}: term deposit subscribed (yes 11.7\%) & \texttt{median\_house\_value} (USD) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Data audit, preprocessing and leakage controls}
+%=====================================================================
+\subsection{Classification data audit (Q1a)}
+\begin{table}[H]
+\centering
+\caption{Dataset audit table, Bank Marketing (all rows; Q1a/Q1e).}
+\resizebox{\textwidth}{!}{\tablefile{q1_audit_table.tex}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{q1_duration_and_months.pdf}
+\caption{Call duration by outcome and contacts per month (labels: yes-rate).}
+\end{figure}
+
+For classification, the Bank Marketing dataset \texttt{bank-full.csv} from the UCI ML Repository \cite{moro2011} is used (Table~2 and Figure~1). It contains 45,211 phone campaign records from a Portuguese bank with 16 input features and the binary target \texttt{y} indicating term deposit subscription. The classes are strongly imbalanced: 39,922 \texttt{no} rows make up 88.3\% of the data against 5,289 \texttt{yes} rows at 11.7\%, roughly a 7.55:1 ratio. Alongside seven numeric features, nine features are categorical, with three binary and six multi-class variables; duplicate checks find zero repeated rows and no conflicting labels, even on the 16 input features alone.
+
+Although literal \texttt{NaN} entries are absent, four categorical columns contain \texttt{"unknown"}: \texttt{job} with 288 rows, \texttt{education} with 1,857, \texttt{contact} with 13,020, and \texttt{poutcome} with 36,959. The sentinel \texttt{pdays = -1} accounts for 36,954 never-contacted clients, or 81.7\% of all rows, and explains all except 5 \texttt{poutcome = "unknown"} cases. Both \texttt{poutcome = "unknown"} at a 9.16\% yes-rate versus 23.06\% otherwise and \texttt{contact = "unknown"} at 4.07\% versus 14.78\% otherwise carry strong signal, while \texttt{poutcome = "success"} climbs to 64.73\%. Because \texttt{contact = "unknown"} covers 57.9\% of May's 13,766 contacts and 84.9\% of June's 5,341 contacts, it points to a campaign shift rather than random missingness. On the other hand, \texttt{job = "unknown"} at 11.81\% and \texttt{education = "unknown"} at 13.57\% sit close to the 11.7\% base rate and act like ordinary missing entries.
+
+Numeric columns are heavily skewed and include several anomalies: 3,766 accounts hold a negative \texttt{balance} down to -8,019\,EUR against a 102,127\,EUR maximum, 3 calls last 0\,s, 244 clients have \texttt{campaign} counts between 21 and 63, and 815 clients are in credit default. Row 29,182 is an extreme outlier with \texttt{previous = 275}, \texttt{pdays = 262}, \texttt{poutcome = other}, and \texttt{y = no}; in total, 4 rows exceed 50 prior contacts. Because \texttt{previous} has Q1, median, and Q3 all equal to 0, the 1.5 IQR rule flags all 8,257 non-zero rows as outliers. Two predictors and the calendar fields also create modelling hazards. Since call \texttt{duration} is only known after a call finishes, including it leaks outcome information: positive calls have median 426\,s and mean 537.3\,s against 164\,s and 221.2\,s for negative calls, so \texttt{duration} is excluded from every model. In addition, \texttt{pdays = -1} mixes a non-numeric flag into a day count and distorts distances and linear coefficients unless recoded. Finally, \texttt{day} and \texttt{month} omit the calendar year across the 2008 to 2010 campaigns, which blends seasonal patterns with campaign waves such as May's 13,766 calls at 6 to 7\% subscription versus small waves in March, September, October, and December at 41 to 56\% and rules out a chronological split.
+
+\subsection{Partitions (Q1b)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{q1_stratified_vs_random.pdf}
+\caption{Maximum class-proportion deviation of stratified vs.\ random 60/20/20 splits (300 seeds per size).}
+\end{figure}
+With global seed 42, the dataset is split once into fixed 60/20/20 partitions stratified on \texttt{y} and saved to \texttt{data/splits/bank\_split.json}: 27,126 training rows with 3,173 positives at 11.70\% and -0.0012\,pp deviation, 9,042 validation rows with 1,058 positives at +0.0025\,pp, and 9,043 test rows with 1,058 positives at +0.0012\,pp. Index checks confirm that the splits are disjoint and cover every row. The test split stays locked until Q5e; 5-fold stratified CV inside the training set tunes hyperparameters, while validation handles model comparison alongside error analysis, permutation importance, noise robustness, and bootstrap checks.
+
+A 300-seed simulation across shrinking sample sizes shows why stratification matters (Figure~2). On the full n = 45,211 dataset, stratified splits hold the worst-case yes-rate deviation at 0.002\,pp with at least 1,058 positives per partition, whereas random splits average 0.348\,pp deviation, hit 0.643\,pp at the 95th percentile and 1.020\,pp in the worst case, and fall as low as 977 positives. As sample size shrinks, random sampling breaks down quickly: worst-case deviations reach 3.740\,pp at n = 5,000 and 8.300\,pp at n = 1,000, compared with 0.060\,pp and 0.300\,pp under stratification. At n = 300, random splits average 4.280\,pp deviation and hit 12.667\,pp worst case so a split can retain just 1 positive versus 4 under stratification. Random sampling therefore struggles on small or imbalanced datasets because proportions drift and minority metrics grow noisy. Even stratification still fails when independence breaks down, as under temporal drift without a chronological split or repeated clients spanning train and test, and it cannot balance rare feature combinations on its own.
+
+\subsection{Preprocessing pipeline (Q1c)}
+The shared pipeline in \texttt{src/preprocessing.py} separates deterministic row-wise recoding inside \texttt{engineer} from steps fitted only on training rows or CV folds. Inside \texttt{engineer}, \texttt{duration} is removed and \texttt{pdays = -1} becomes \texttt{NaN} alongside a binary \texttt{was\_contacted} flag; \texttt{"unknown"} turns into \texttt{NaN} for \texttt{job} and \texttt{education} while remaining an explicit level for \texttt{contact} and \texttt{poutcome}. Within each training fold or refit, numeric columns receive median imputation plus z-score scaling for scale-sensitive models, whereas tree models skip scaling so thresholds stay in original units. Categorical columns receive mode imputation, the indicators \texttt{missingindicator\_job\_True} and \texttt{missingindicator\_education\_True}, and one-hot encoding with \texttt{handle\_unknown="ignore"} to yield 48 features.
+
+Checks verify that 0 \texttt{NaN}s remain after imputing the 22,235 \texttt{pdays}, 179 \texttt{job}, and 1,100 \texttt{education} training \texttt{NaN}s. Fitted parameters come only from training rows: training medians equal 39.0 for \texttt{age}, 454.0 for \texttt{balance}, and 196.0 for \texttt{pdays}, and validation scaled \texttt{age} has mean -0.0005 rather than 0. Unseen categories such as \texttt{job = "astronaut"} map cleanly to an all-zero one-hot block. Table~\ref{tab:q1c_relevance} summarises which steps each model family needs.
+
+\begin{table}[H]
+\centering
+\caption{Preprocessing transformations and relevance per classification model family (Q1c).}
+\label{tab:q1c_relevance}
+\small
+\begin{tabular}{p{2.7cm}p{2.8cm}p{2.9cm}p{2.7cm}p{2.9cm}}
+\toprule
+Transformation & Logistic regression & Naive Bayes & k-NN & Trees / ensembles \\
+\midrule
+Imputation & required & required & required & required by scikit-learn trees used here \\
+Standardisation & needed for L2 penalty and solver scale & not needed; uses per-feature likelihoods & essential for Euclidean distances & not needed; splits are scale-invariant \\
+One-hot encoding & needed & depends on Gaussian vs.\ binned variant & needed & used for pipeline consistency \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Leakage demonstration (Q1d)}
+\begin{table}[H]
+\centering
+\caption{Controlled leakage demonstration (logistic regression; INVALID rows are deliberately wrong procedures).}
+\resizebox{\textwidth}{!}{\tablefile{q1_leakage_demo.tex}}
+\end{table}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{q1_leakage_demo.pdf}
+\caption{CV vs.\ validation PR-AUC for valid and invalid procedures.}
+\end{figure}
+Using logistic regression with \texttt{max\_iter = 3000} on the same training folds and validation split, three deliberately invalid procedures are compared against valid references (Table~4 and Figure~3). Fitting preprocessing across all 27,126 training rows before CV under INVALID-A yields nearly the same CV PR-AUC as valid V0 at 0.3987 versus 0.3986, CV macro-F1 at 0.6009 versus 0.6010, and validation PR-AUC at 0.4126. Because target-free medians and means on 27,126 rows hardly shift across folds, visible bias stays near 0.0001; even so, the procedure is structurally invalid and leaks noticeably on smaller datasets or under supervised selection.
+
+Target encoding of the 312 \texttt{day-month} combinations causes far larger distortion. Valid in-fold cross-fitting with \texttt{TargetEncoder} under V1 raises validation PR-AUC from 0.4126 to 0.4557, with a 0.4292 CV PR-AUC and a -0.0265 CV minus validation gap. When each \texttt{day-month} target mean is computed across all training rows before CV using each row's own label under INVALID-B, CV PR-AUC inflates by +0.0380 to 0.4672 and CV macro-F1 rises by +0.0351 to 0.6520 so the CV minus validation PR-AUC gap turns positive at +0.0160. On the validation set, PR-AUC actually drops to 0.4513 below valid V1 because memorising self-labels overfits sparse \texttt{day-month} cells and manufactures false CV optimism.
+
+Adding the post-outcome feature \texttt{duration} under INVALID-C produces the steepest inflation: CV PR-AUC jumps +0.1557 from 0.3986 to 0.5543, while CV ROC-AUC climbs from 0.7614 to 0.9058 and CV macro-F1 reaches 0.6968. Historical validation metrics rise by nearly the same margin to 0.5556 PR-AUC and 0.9102 ROC-AUC with a -0.0013 gap because \texttt{duration} also appears in stored validation records. A holdout split alone cannot catch post-outcome leakage; predictors must be checked for availability at prediction time.
+
+\subsection{Regression data audit and split (Q3a)}
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.55\textwidth}\includegraphics[width=\textwidth]{q3_target_distribution.pdf}\end{subfigure}
+\begin{subfigure}{0.43\textwidth}\includegraphics[width=\textwidth]{q3_correlation_matrix.pdf}\end{subfigure}
+\caption{California Housing: target distribution (censored at 500{,}001) and correlation matrix.}
+\end{figure}
+For regression, the California Housing dataset from the 1990 US census, sourced from Géron's \texttt{housing.csv} \cite{geron,pace}, is used. It contains 20,640 census block groups with zero duplicates, 8 numeric predictors plus the 5-level categorical feature \texttt{ocean\_proximity} which has only 5 \texttt{ISLAND} rows, and the dollar target \texttt{median\_house\_value}. Missing entries occur only in \texttt{total\_bedrooms} across 207 rows, or 1.0\% of the data. Under a plain random 80/20 split with seed 42, all 207 missing rows land in the 20\% test set against 41.4 expected, whereas other seeds place 35 to 51 missing rows there. Because those entries match seed-42 test indices, an imputer would see zero missing values during training or validation. Instead, the 60/20/20 split saved to \texttt{data/splits/housing\_split.json} uses seed 42 stratified on missing \texttt{total\_bedrooms}; this creates 12,384 training rows with 125 missing entries alongside 4,128 validation and 4,128 test rows with 41 missing entries each. Target means stay aligned at \$207,063, \$207,047, and \$206,044 across the three partitions, with cap shares of 4.8\%, 4.3\%, and 4.5\% and \texttt{ISLAND} counts of 1, 2, and 2. Numeric columns receive in-pipeline median imputation and scaling, while \texttt{ocean\_proximity} uses mode imputation and one-hot encoding with \texttt{handle\_unknown="ignore"}.
+
+The target \texttt{median\_house\_value} is right-skewed with mean \$206,856, median \$179,700, SD \$115,396, and skewness 0.98; it is capped at \$500,001 across 965 rows or 4.7\% (Figure~4). Top-capping also affects \texttt{housing\_median\_age} at 52 across 1,273 rows and \texttt{median\_income} at 15.0001 across 49 rows. Among inputs, \texttt{median\_income} correlates most strongly with house value at r = 0.688, compared with -0.144 for \texttt{latitude} and 0.134 for \texttt{total\_rooms}. Pairwise correlations among the four block-count columns \texttt{total\_rooms}, \texttt{total\_bedrooms}, \texttt{households}, and \texttt{population} all sit between 0.857 and 0.980, while \texttt{longitude} and \texttt{latitude} correlate at -0.925. Each count column carries 1,196 to 1,287 IQR outliers, and per-household ratios point to non-residential extremes: \texttt{people\_per\_household} has median 2.82 and 99th percentile 5.39 yet hits 1,243.3 in row 19,006 with 7,460 residents and 6 households, while \texttt{rooms\_per\_household} reaches 141.91. Capped and extreme rows stay in the data as valid census records and are examined in Q3e.
+
+%=====================================================================
+\section{Methods and experimental design}
+%=====================================================================
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{q1_protocol_diagram.pdf}
+\caption{Experimental protocol for the classification study (Q1e).}
+\end{figure}
+Model development stays separated from final test evaluation throughout the protocol (Figure~5). All preprocessing runs inside scikit-learn pipelines so imputers, scalers, encoders, and quantile bin edges fit only on training folds during 5-fold CV and on the full training set when refitting. Regression in Q3 follows the same separation on its missingness-stratified split using RMSE.
+
+Models were chosen to cover contrasting assumptions across both tasks. In Q2 classification, a majority-class dummy baseline sits alongside L2-regularised logistic regression, Gaussian and quantile-binned Bernoulli Naive Bayes, and distance-based k-NN. In Q3 regression, OLS, Ridge, and Lasso test linear fit and coefficient sparsity under block-count collinearity against a mean dummy baseline, decision trees, and 200-tree random forests.
+
+In Q4, a pruned decision tree provides readable split rules, random forests lower variance through bagging and feature subsampling, and AdaBoost stumps plus depth-3 Gradient Boosting reduce bias sequentially, all compared against Naive Bayes. In Q5, the six tuned classification models are frozen without re-tuning for CV stability, numeric noise, B = 2,000 paired bootstrap checks, and a pre-registered multi-criteria score prior to the single test-set evaluation.
+
+%=====================================================================
+\section{Validation scheme, tuning grids, random seeds and computing environment}
+%=====================================================================
+\begin{itemize}[noitemsep]
+\item Global random seed: 42 (splits, CV shuffling, models, noise, bootstrap).
+\item Classification: stratified 60/20/20 split; tuning by 5-fold stratified CV on the training set; selection metric macro-F1.
+\item Regression: 60/20/20 split stratified on the missing-value indicator of \texttt{total\_bedrooms}; 5-fold CV on the training set; selection metric RMSE.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Hyperparameter search spaces.}
+\small
+\begin{tabular}{p{3.3cm}p{11.5cm}}
+\toprule
+Model & Grid \\
+\midrule
+Logistic regression & $C \in \{10^{-3},10^{-2},10^{-1},1,10,100\}$; class\_weight $\in$ \{None, balanced\} \\
+Naive Bayes & Gaussian (var\_smoothing $\in \{10^{-9},10^{-6},10^{-3},10^{-1}\}$) or Bernoulli on 5/10/20 quantile bins ($\alpha \in \{0.01,0.1,1,10\}$) \\
+k-NN & $k \in \{5,15,31,51,101\}$; weights $\in$ \{uniform, distance\} \\
+Decision tree & criterion $\in$ \{gini, entropy\}; max\_depth $\in \{3,5,8,12,\text{None}\}$; min\_samples\_leaf $\in \{1,10,50\}$; ccp\_alpha $\in \{0,10^{-4},10^{-3}\}$; class\_weight $\in$ \{None, balanced\} \\
+Random forest & 200 trees; max\_depth $\in \{8,16,\text{None}\}$; max\_features $\in$ \{sqrt, 0.5\}; class\_weight $\in$ \{None, balanced\_subsample\} \\
+AdaBoost & stumps; n\_estimators $\in \{100,300\}$; learning\_rate $\in \{0.1,0.5,1.0\}$ \\
+Gradient Boosting & depth 3; n\_estimators $\in \{100,300\}$; learning\_rate $\in \{0.05,0.1,0.3\}$ \\
+Ridge / Lasso (Q3) & $\alpha$: 29 log-spaced values in $[10^{-3},10^{4}]$ / 25 in $[10^{-1},10^{5}]$ \\
+Tree regressor (Q3) & max\_depth $\in \{4,6,8,10,12,15,\text{None}\}$; min\_samples\_leaf $\in \{1,5,20,50\}$ \\
+Random forest regressor (Q3) & 200 trees; max\_features $\in \{0.33,0.6,1.0\}$; min\_samples\_leaf $\in \{1,5\}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{Computing environment} (\texttt{results/environment.txt}): Windows 11, AMD CPU with 16 logical cores, Python 3.13.7, numpy 2.5.5, pandas 3.1.2, scikit-learn 1.9.1, scipy 1.18.1, matplotlib 3.11.2.
+
+%=====================================================================
+\section{Results and interpretation}
+%=====================================================================
+\subsection{Classification algorithms (Q2)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{q2_tuning_curves.pdf}
+\caption{Q2 tuning curves (5-fold CV macro-F1 on the training set).}
+\end{figure}
+\begin{table}[H]
+\centering
+\caption{Validation metrics of the tuned Q2 models.}
+\tablefile{q2_validation_metrics.tex}
+\end{table}
+\begin{table}[H]
+\centering
+\caption{Per-class validation precision, recall and F1.}
+\tablefile{q2_validation_per_class.tex}
+\end{table}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{q2_confusion_matrices.pdf}
+\includegraphics[width=0.9\textwidth]{q2_roc_pr_curves.pdf}
+\caption{Confusion matrices, ROC and precision-recall curves on the validation set.}
+\end{figure}
+Five-fold cross-validation on the training partition separates the tuned models well (Figure~6). The dummy baseline reaches 0.4689 macro-F1 with zero SD across folds, while logistic regression peaks at C = 10 with \texttt{class\_weight = "balanced"} at 0.6083 and an SD of 0.0035. Without balancing, logistic regression stays flat across C from 0.1 to 100 and drops to 0.4699 at C = 0.001. Gaussian NB with \texttt{var\_smoothing} = $10^{-9}$ reaches 0.6409 and 0.0071 SD. It outperforms quantile-binned Bernoulli NB at 0.6319 for 5 bins, 0.6152 for 10 bins, and 0.6036 for 20 bins on macro-F1 even though the 5-bin model scores higher CV PR-AUC of 0.3430 versus 0.3226. For k-NN, uniform weights with k = 5 give 0.6106 macro-F1 and 0.0124 SD; pushing k up to 101 lowers macro-F1 to 0.5307 as majority neighbours take over voting, although distance weighting lifts CV PR-AUC from 0.2656 to 0.3687 and ROC-AUC from 0.6864 to 0.7589.
+
+On validation (Tables~6 and 7 and Figure~7), Naive Bayes finishes first on macro-F1 at 0.6538 because it balances a 0.355 yes precision with 0.458 yes recall for a 0.400 yes F1. Behind it, k-NN scores 0.6270 with higher precision of 0.531 at the expense of 0.225 recall, whereas logistic regression scores 0.6112 in the opposite direction at 0.628 recall and 0.267 precision while dummy sits at 0.4689. On probability ranking, logistic regression takes a wide lead with 0.4084 PR-AUC and 0.7698 ROC-AUC, ahead of Naive Bayes at 0.3466 and 0.7463 and k-NN at 0.2981 and 0.7027. Smooth probability outputs help logistic regression rank well; Gaussian NB pushes predictions toward 0 and 1 through conditional-independence violations, and k = 5 k-NN produces discrete steps. Inference speed also favours logistic regression at 0.046\,s and Naive Bayes at 0.049\,s over k-NN at 0.417\,s, nearly a 9-fold difference.
+
+Because 88.3\% of clients did not subscribe, aggregate accuracy is uninformative and ROC-AUC looks overly optimistic from numerous true negatives. For ranking clients under a limited calling budget, PR-AUC against the 0.117 base rate is the best threshold-free metric, while macro-F1 evaluates fixed-threshold decisions without hiding minority errors. Reporting both metrics together shows the gap between probability ranking and a default 0.5 cutoff.
+
+\begin{table}[H]
+\centering
+\caption{Class-imbalance interventions (validation set).}
+\resizebox{\textwidth}{!}{\tablefile{q2_imbalance_interventions.tex}}
+\end{table}
+Accuracy masks minority-class failures under this imbalance (Table~8). Always predicting \texttt{no} gives the dummy baseline 0.8830 accuracy with zero subscriber recall and zero yes F1. Without weighting, C = 10 logistic regression reaches the highest accuracy at 0.8945 and 0.6757 yes precision, yet misses 81.1\% of subscribers at 0.1890 yes recall and 0.2954 yes F1; unresampled k-NN similarly scores 0.8861 accuracy and 0.2250 recall.
+
+Leaving the 7,984 negative and 1,058 positive validation rows untouched while applying training-only imbalance interventions affects linear and neighbour models differently. For logistic regression, \texttt{class\_weight = "balanced"} near 7.55 times minority weighting and 1:1 training oversampling to 23,953 rows per class act almost identically: yes recall triples to 0.6276 and 0.6219 so yes F1 rises to 0.3747 and 0.3705, at the cost of lowering yes precision to 0.2671 and 0.2638 and accuracy to 0.7549 and 0.7527. PR-AUC stays nearly unchanged from 0.4128 to 0.4084 since reweighting shifts the decision threshold without improving ranking, and macro-F1 dips from 0.6192 to 0.6112 and 0.6083 because the drop in no F1 from 0.9430 to 0.8476 outweighs the minority gain. For k-NN with k = 5, oversampling raises yes recall from 0.2250 to 0.5265 and yes F1 from 0.3161 to 0.3345, yet harms ranking and macro-F1: PR-AUC falls from 0.2981 to 0.2183 and macro-F1 drops from 0.6270 to 0.5922 because repeated minority rows pack 5-nearest neighbourhoods with duplicates and overfit local noise.
+
+\subsection{Regression and regularisation (Q3)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{q3_complexity_curves.pdf}
+\caption{Complexity curves: polynomial degree (log scale) and tree depth.}
+\end{figure}
+Figure~8 contrasts two overfitting patterns under 5-fold training CV. For nearly unregularised polynomial regression with Ridge at $\alpha = 10^{-6}$, degree~1 underfits with high bias at \$68,807 training RMSE and \$69,190 CV RMSE with a \$751 SD. Higher polynomial degrees pull training RMSE down through \$62,970 at degree~2, \$57,859 at degree~3, and \$53,084 at degree~4 to \$48,035 at degree~5. Held-out CV RMSE moves the opposite way and explodes from \$86,542 at degree~2 to \$269,330 at degree~3, \$1.11M at degree~4, and \$66.77M with a \$132.67M SD at degree~5 because high-order terms turn rare outlier blocks into severe out-of-fold variance.
+
+Decision-tree depth from 1 to 25 traces a U-shaped bias-variance curve. Shallow trees underfit near \$96k RMSE at depth~1, and both errors fall to an optimum at depth~9 near \$63k CV and \$51k training RMSE. Past depth~9, training RMSE drops toward \$1.5k at depth~25 while CV RMSE climbs toward \$71k from overfitting noise. In Q3b tuning, setting \texttt{min\_samples\_leaf = 20} with unconstrained depth lowers CV RMSE to \$59,825.5.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{q3_regularization_cv.pdf}
+\includegraphics[width=\textwidth]{q3_coefficient_paths.pdf}
+\caption{Ridge and Lasso: CV curves, coefficient paths and sparsity.}
+\end{figure}
+On the 13 linear features, tuned Ridge at $\alpha = 56.2$ reaches \$69,165.2 CV RMSE with \$777.0 SD and tuned Lasso at $\alpha = 100.0$ reaches \$69,179.1 with \$752.8 SD. Both match OLS on validation at \$68,430 against \$68,542 and \$68,517 because 12,384 training rows leave minimal variance relative to 13 inputs. Even with nearly equal error, their coefficient paths differ (Figure~9 and \texttt{q3\_coefficients.csv}). Ridge keeps all 13 weights non-zero across the $\alpha$ grid and shrinks correlated predictors together: \texttt{longitude} and \texttt{latitude} move from -\$50,091 and -\$51,165 under OLS to -\$44,806 and -\$45,670 under Ridge, while rare \texttt{ocean\_proximity\_ISLAND} drops from +\$37,842 to +\$873 alongside joint shrinkage across the collinear block counts. Lasso produces exact sparsity: at $\alpha = 100$, the three categories \texttt{<1H OCEAN}, \texttt{ISLAND}, and \texttt{NEAR BAY} drop to zero while remaining coefficients stay near OLS, such as \$74,616 for \texttt{median\_income}, \$31,930 for \texttt{total\_bedrooms}, and -\$40,101 for \texttt{population}. At larger $\alpha$, Lasso zeros out correlated counts one by one, removing \texttt{total\_rooms}, \texttt{households}, coordinates with \texttt{population}, and then \texttt{total\_bedrooms}, until only \texttt{median\_income} stays active before everything vanishes at $\alpha = 10^5$.
+
+Sparsity helps even more on the 49 degree-2 features in \texttt{q3\_poly2\_sparsity.csv}, which pair 44 numeric polynomial terms with 5 one-hot columns. Against unregularised degree-2 regression at \$86,542 CV RMSE, Ridge at $\alpha = 1{,}000$ lowers CV RMSE to \$68,077.63 with all 49 weights active, whereas Lasso at $\alpha = 1{,}000$ reaches \$67,352.61 and drops 26 of 49 coefficients, or 53\%, to exact zero.
+
+\begin{table}[H]
+\centering
+\caption{Regression metrics on the validation set (USD).}
+\tablefile{q3_validation_metrics.tex}
+\end{table}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{q3_pred_and_residuals.pdf}
+\caption{Predicted vs.\ actual values and residuals (validation set); orange points are at the cap.}
+\end{figure}
+Validation results in Table~9 show linear models cutting error well below the mean dummy baseline of \$91,904 MAE, \$114,878 RMSE, and $R^2 = 0.000$: they land at \$49,404 to \$49,458 MAE, \$68,430 to \$68,542 RMSE, and $R^2$ from 0.644 to 0.645. Their training MAE near \$49,820 matches validation, which points to a bias-limited fit. Tree models capture non-linear spatial patterns far better. The tuned Decision tree lowers error to \$39,866 MAE, \$58,472 RMSE, and $R^2 = 0.741$, while the tuned Random forest with \texttt{max\_features = 0.6} and \texttt{min\_samples\_leaf = 1} finishes well ahead at \$32,320 MAE, \$48,742 RMSE, and $R^2 = 0.820$ alongside \$12,002 training MAE. Across every model, RMSE exceeds MAE by 38 to 51\% due to a tail of large errors.
+
+Residual plots in Figure~10 explain that tail: OLS and Random forest display a sharp diagonal upper edge at residual = 500,001 minus predicted price, caused by the 4.3\% of validation rows capped at \$500,001. Both models systematically underpredict capped blocks, with mean residuals at the cap of +\$114,035 for OLS and +\$72,026 for Random forest compared with -\$4,621 and -\$3,882 below the cap, more than doubling RMSE at the cap to \$105,042 versus \$44,560 for Random forest and \$165,824 versus \$60,453 for OLS. OLS also extrapolates unrealistically above \$690,000 and below \$0, whereas Random forest stays within [0, 500,001] with slightly wider spread at higher predicted values. Table~\ref{tab:q3_top5} lists the five largest absolute Random forest validation residuals from \texttt{q3\_largest\_residuals.csv}: four cases, rows \texttt{4861}, \texttt{12389}, \texttt{20325}, and \texttt{16642}, are capped \$500,001 blocks paired with low-to-moderate income or extreme household ratios such as 12.40 people per household in Los Angeles row \texttt{4861} and 10.95 rooms per household in inland row \texttt{12389}, whereas row \texttt{20349} overpredicts a tiny \$125,000 coastal block with 7.30 income. Because OLS errs identically in sign on all five rows, missing property-level detail and target censoring explain these extreme residuals.
+
+\begin{table}[H]
+\centering
+\caption{Five largest absolute validation residuals of the Random forest regressor (USD, Q3e).}
+\label{tab:q3_top5}
+\small
+\begin{tabular}{rllrrrrrr}
+\toprule
+Row & \texttt{ocean\_proximity} & \texttt{med\_inc} & Rooms/hh & People/hh & Actual & RF pred & OLS pred & RF residual \\
+\midrule
+4861  & \texttt{<1H OCEAN}  & 0.50 &  2.37 & 12.40 & 500,001 & 161,011 &  15,774 & +338,990 \\
+12389 & \texttt{INLAND}     & 3.77 & 10.95 &  2.00 & 500,001 & 161,729 & 146,824 & +338,272 \\
+20325 & \texttt{<1H OCEAN}  & 4.58 &  7.28 &  3.38 & 500,001 & 217,541 & 244,651 & +282,460 \\
+20349 & \texttt{NEAR OCEAN} & 7.30 &  5.72 &  2.17 & 125,000 & 405,431 & 376,724 & -280,431 \\
+16642 & \texttt{NEAR OCEAN} & 0.70 &  2.43 &  2.83 & 500,001 & 222,685 & 140,918 & +277,316 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textbf{Final Q3 test-set result:} Evaluated once on the untouched 4,128-row test split from \texttt{q3\_test\_metrics.csv}, all models align well with validation: Random forest reaches \$33,178 MAE, \$50,429 RMSE, and $R^2 = 0.808$; Decision tree reaches \$40,835 MAE, \$60,292 RMSE, and 0.726 $R^2$; OLS, Lasso, and Ridge sit at \$49,882 to \$49,930 MAE, \$68,864 to \$69,011 RMSE, and 0.641 to 0.642 $R^2$; Dummy remains at \$90,970 MAE, \$115,138 RMSE, and 0.000 $R^2$.
+
+\subsection{Trees and ensembles (Q4)}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{q4_tree_tuning.pdf}
+\includegraphics[width=\textwidth]{q4_small_tree.pdf}
+\caption{Decision tree tuning and a depth-3 tree.}
+\end{figure}
+Across the 180-setting single-tree grid (Figure~11, top), \texttt{gini} outperforms \texttt{entropy} slightly on 5-fold CV macro-F1 at 0.6585 with 0.0327 SD versus 0.6460 with 0.0274 SD, well within one fold SD, while \texttt{entropy} reaches marginally higher CV PR-AUC at 0.3754 versus 0.3700 with fit times around 0.32 to 0.34\,s. Both criteria select \texttt{ccp\_alpha = 0.001} and \texttt{class\_weight = "balanced"}. Unpruned trees with \texttt{ccp\_alpha = 0} overfit unless \texttt{min\_samples\_leaf} is raised, so cost-complexity pruning at \texttt{ccp\_alpha = 0.001} acts as the primary complexity control. It merges \texttt{max\_depth = None} and \texttt{max\_depth = 12} at 0.6585 and prunes the refitted \texttt{gini} tree with \texttt{min\_samples\_leaf = 10} down to 23 leaves and depth~9; that pruned tree gets 0.6653 CV training macro-F1 versus 0.6585 held-out. Even after pruning, its 0.0327 fold SD stays highest among all models.
+
+Representative leaves from the depth-3 tree (Figure~11, bottom, and \texttt{q4\_small\_tree\_paths.csv}) report unweighted yes-rates alongside balanced predictions and show how these rules segment clients:
+\begin{enumerate}[noitemsep]
+\item \textbf{Leaf~10:} \texttt{poutcome\_success > 0.50} AND \texttt{campaign <= 6.50} AND \texttt{housing\_yes <= 0.50}, predicting \texttt{yes}; this repeat-subscriber path hits a 70.0\% yes-rate across 601 training rows and 71.4\% across 224 validation rows.
+\item \textbf{Leaf~7:} \texttt{poutcome\_success <= 0.50} AND \texttt{contact\_unknown > 0.50} AND \texttt{marital\_married > 0.50}, predicting \texttt{no}; this married cold-contact group yields a 3.3\% yes-rate on 4,755 training rows and 2.7\% on 1,642 validation rows.
+\item \textbf{Leaf~3:} \texttt{poutcome\_success <= 0.50} AND \texttt{contact\_unknown <= 0.50} AND \texttt{housing\_yes <= 0.50}, predicting \texttt{yes}; its 16.0\% training rate across 9,216 rows and 16.3\% validation rate across 3,048 rows sit above the 11.7\% base rate, so balanced weights turn the prediction to \texttt{yes}.
+\end{enumerate}
+On the other hand, Leaf~14 with \texttt{poutcome\_success > 0.50} and \texttt{campaign > 10.00} holds just 1 training row and 0 validation rows, which shows how unpruned branches isolate tiny edge cases.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{q4_random_forest.pdf}
+\includegraphics[width=\textwidth]{q4_boosting_stages.pdf}
+\caption{Random forest (number of trees, depth, max\_features) and boosting stages.}
+\end{figure}
+Random forest achieves the highest CV macro-F1 in the study at 0.6785 with 0.0095 SD using 200 trees, \texttt{max\_depth = 16}, \texttt{max\_features = 0.5}, and \texttt{balanced\_subsample} weights; this cuts fold SD to less than a third of the single tree's 0.0327. Leaving depth unconstrained drives training macro-F1 to 1.0000 while lowering CV macro-F1 to 0.6250. Growing the forest from 1 to 400 trees (Figure~12, top) raises validation macro-F1 from 0.5853 at 1 tree to 0.6642 at 5 and 0.6944 at 25, then levels off across 200 and 400 trees at 0.6945 and 0.6944 as validation PR-AUC reaches 0.4224 from 0.2456 without overfitting. Pairwise prediction correlation across 100 trees in \texttt{q4\_rf\_tree\_correlation.csv} shows why random feature subsampling outperforms plain bagging: dropping \texttt{max\_features} from 1.0 to 0.5 and \texttt{sqrt}, about 7 of 48 features, lowers mean tree correlation from 0.3905 to 0.3422 and 0.2991 while single-tree validation PR-AUC stays nearly constant between 0.2508 and 0.2580. Decorrelating the trees reduces variance and lifts forest validation PR-AUC from 0.3966 to 0.4196 and 0.4297, while 0.5 edges out macro-F1 at 0.6913 versus 0.6884 and 0.6885.
+
+Boosting reduces bias sequentially rather than variance in parallel (Figure~12, bottom). AdaBoost with decision stumps selects 300 estimators and learning rate 1.0 for 0.6061 CV macro-F1 with 0.0124 SD and 0.4034 CV PR-AUC; a 0.1 learning rate underfits at 0.5113 over 300 stages, and stage curves show almost no train-validation gap up to 500 stages because stumps remain high-bias learners. Gradient Boosting with depth-3 trees selects 300 estimators and learning rate 0.3 at 0.6370 CV macro-F1 with 0.0069 SD, 0.7644 training CV macro-F1, and 0.3906 CV PR-AUC. Stage curves show clear overfitting at rate 0.3: training PR-AUC rises past 0.71 while validation PR-AUC peaks around 50 to 80 stages near 0.46 and slips toward 0.415 by stage 500, whereas a 0.05 learning rate climbs smoothly toward a plateau near 0.47 and reaches 0.4284 CV PR-AUC at 300 stages.
+
+\begin{table}[H]
+\centering
+\caption{Validation comparison of tree models and the strongest Q2 model.}
+\resizebox{\textwidth}{!}{\tablefile{q4_validation_comparison.tex}}
+\end{table}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{q4_feature_importance.pdf}
+\caption{Built-in vs.\ permutation importance (validation set).}
+\end{figure}
+On validation (Table~11), the balanced Decision tree at 0.6976 and Random forest at 0.6945 lead on macro-F1 ahead of Gradient Boosting at 0.6616, Naive Bayes at 0.6538, and AdaBoost at 0.6228. Balancing lifts yes recall to 0.533 and 0.437 against 0.283 for Gradient Boosting and 0.195 for AdaBoost. On probability ranking, all tree ensembles beat Naive Bayes at 0.3466 PR-AUC and 0.7463 ROC-AUC: Gradient Boosting leads at 0.4325 PR-AUC and 0.8018 ROC-AUC, ahead of AdaBoost at 0.4253 and 0.7873, Random forest at 0.4224 and 0.7906, and Decision tree at 0.4028 and 0.7748. Runtime favours Decision tree at 0.194\,s training and 0.044\,s inference and Naive Bayes at 0.090\,s and 0.050\,s over Random forest at 7.55\,s and 0.255\,s, Gradient Boosting at 7.98\,s and 0.076\,s, and AdaBoost at 4.14\,s and 0.449\,s.
+
+Comparing built-in impurity importance against validation permutation PR-AUC drop (Figure~13 and \texttt{q4\_feature\_importance.csv}) points to two ways built-in scores mislead:
+\begin{enumerate}[noitemsep]
+\item \textbf{Inflation on high-cardinality numeric columns:} In Random forest, \texttt{balance} with 7,168 unique values ranks first by built-in importance at 15.07\% and \texttt{age} ranks third at 11.33\%, yet permuting them drops validation PR-AUC by only 0.0132 and 0.0011. Gradient Boosting gives \texttt{balance} a similar 11.53\% built-in share against a 0.0001 permutation drop. Low-cardinality \texttt{contact}, by comparison, holds just a 7.63\% Random forest built-in share while causing the top validation permutation drop at 0.1238, since impurity metrics reward continuous columns for offering many split thresholds on training noise.
+\item \textbf{Dilution across overlapping prior-contact features:} Because \texttt{pdays}, \texttt{was\_contacted}, \texttt{poutcome}, and \texttt{previous} share redundant signal, permuting any single column lets correlated proxies compensate and splits credit unevenly. In Random forest, permutation importance scatters across \texttt{poutcome} at 0.0791, \texttt{pdays} at 0.0255, and \texttt{previous} at 0.0070; in the pruned Decision tree, \texttt{pdays}, \texttt{age}, \texttt{job}, and \texttt{education} receive 0.0000 under both measures only because \texttt{poutcome}, \texttt{month}, and \texttt{contact} were chosen earlier near the root.
+\end{enumerate}
+
+%=====================================================================
+\section{Error analysis, robustness, uncertainty and limitations}
+%=====================================================================
+\subsection{Error analysis of the best Q2 model (Q2e)}
+Validation error analysis examines the best non-tree Q2 model, Gaussian Naive Bayes with \texttt{var\_smoothing} = $10^{-9}$. Across the 9,042 validation rows, it produces 7,104 true negatives and 485 true positives against 880 false positives and 573 false negatives. Segment error rates in \texttt{q2\_error\_segments.csv} point to two opposite error patterns. High miss rates concentrate in cold-contact and low-conversion groups: \texttt{contact = unknown} misses 93.5\% of subscribers, \texttt{poutcome = unknown} and \texttt{was\_contacted = 0} miss 78.2\%, \texttt{campaign >= 7} misses 94.7\%, \texttt{loan = yes} misses 80.7\%, \texttt{housing = yes} misses 68.8\%, and high-volume months such as \texttt{may}, \texttt{jul}, and \texttt{jun} miss 78.3\%, 75.4\%, and 71.0\%. High false-alarm rates arise in small high-conversion groups where multiplying conditional likelihoods forces positive predictions: \texttt{poutcome = success} across 312 rows plus \texttt{dec}, \texttt{mar}, \texttt{oct}, and \texttt{sep} record 100.0\% false-alarm and 0.0\% miss rates, while \texttt{poutcome = other} hits 73.6\% and \texttt{age 60+} hits 71.4\%.
+
+Because Gaussian NB multiplies 48 separate likelihood terms, 5.1\% of validation rows saturate at exact \texttt{p\_yes} = 0.0 or 1.0. Unsaturated joint log-odds from \texttt{predict\_joint\_log\_proba} break ties across the 20 extreme examples in \texttt{q2\_error\_examples.csv}, with ten detailed in Table~\ref{tab:q2_errors}. Among the ten worst misses at \texttt{p\_yes} = 0.0, row \texttt{17873} reaches a log-odds score of -80.94 from a 29-call July campaign; five May and June \texttt{contact = unknown} clients with negative balances and housing loans span -47.65 to -44.78, and four cellular \texttt{poutcome = unknown} low-balance rows fall between -44.03 and -40.62. At the opposite end, outlier row \texttt{29182} with \texttt{previous = 275} reaches +4,850.30 and row \texttt{39989} hits +238.67 from the maximum 102,127\,EUR balance. Those scores show how Gaussian NB's quadratic tail explodes whenever the positive class has wider variance. The other eight worst false alarms range from +156.12 to +188.08 and are all December contacts, typically carrying \texttt{poutcome = success}, prior contact, or \texttt{student} or \texttt{retired} status where multiplying correlated rare likelihoods causes severe overconfidence.
+
+\begin{table}[H]
+\centering
+\caption{Ten most confident validation misclassifications by Gaussian Naive Bayes (Q2e, \texttt{q2\_error\_examples.csv}).}
+\label{tab:q2_errors}
+\small
+\resizebox{\textwidth}{!}{
+\begin{tabular}{rlrlrrrllrrc}
+\toprule
+Row & Error & Age & Job & Balance & Hous./Loan & Contact & Month & Camp. & Prev. & \texttt{poutcome} & Log-odds \\
+\midrule
+17873 & FN & 46 & \texttt{housemaid}   & 271     & yes / no  & \texttt{cellular} & jul & 29 & 0   & \texttt{unknown} & -80.94 \\
+1767  & FN & 32 & \texttt{blue-collar} & -1      & yes / no  & \texttt{unknown}  & may & 1  & 0   & \texttt{unknown} & -47.65 \\
+2387  & FN & 24 & \texttt{services}    & -122    & yes / no  & \texttt{unknown}  & may & 1  & 0   & \texttt{unknown} & -46.73 \\
+8570  & FN & 26 & \texttt{blue-collar} & -36     & yes / no  & \texttt{unknown}  & jun & 2  & 0   & \texttt{unknown} & -45.38 \\
+8218  & FN & 42 & \texttt{technician}  & -1129   & yes / no  & \texttt{unknown}  & jun & 5  & 0   & \texttt{unknown} & -45.29 \\
+\midrule
+29182 & FP & 40 & \texttt{management}  & 543     & yes / no  & \texttt{cellular} & feb & 2  & 275 & \texttt{other}   & +4850.30 \\
+39989 & FP & 51 & \texttt{management}  & 102127  & no / no   & \texttt{cellular} & jun & 1  & 0   & \texttt{unknown} & +238.67 \\
+42420 & FP & 58 & \texttt{admin.}      & 2223    & no / no   & \texttt{cellular} & dec & 2  & 1   & \texttt{success} & +188.08 \\
+42448 & FP & 29 & \texttt{technician}  & 2489    & yes / no  & \texttt{cellular} & dec & 3  & 2   & \texttt{success} & +186.64 \\
+42412 & FP & 42 & \texttt{blue-collar} & 2913    & no / no   & \texttt{cellular} & dec & 2  & 2   & \texttt{success} & +183.82 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Cross-validation stability, noise robustness, and bootstrap uncertainty (Q5a to Q5c)}
+
+\begin{table}[H]
+\centering
+\caption{Cross-validation scores of the frozen candidates (mean and SD over 5 folds).}
+\resizebox{\textwidth}{!}{\tablefile{q5_cv_summary.tex}}
+\end{table}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{q5_robustness.pdf}
+\includegraphics[width=\textwidth]{q5_bootstrap.pdf}
+\caption{Robustness to numeric-feature noise and paired bootstrap distribution of the difference between the two best models.}
+\end{figure}
+Across the five paired training folds in Table~13, Random forest reaches the highest CV macro-F1 at 0.6785 with 0.0095 SD, followed by Decision tree at 0.6585 with 0.0327 SD, Naive Bayes at 0.6409 with 0.0071 SD, Gradient Boosting at 0.6370 with 0.0069 SD, k-NN at 0.6106 with 0.0124 SD, and Logistic regression at 0.6083 with 0.0035 SD. The single Decision tree's fold SD is 3.4 times Random forest's and 9.3 times Logistic regression's, which points to high refit instability across training subsets. On CV PR-AUC, Random forest at 0.3978, Logistic regression at 0.3959, and Gradient Boosting at 0.3906 sit close together well above Naive Bayes at 0.3226 and k-NN at 0.2656.
+
+Injecting shared Gaussian noise at severities s = 0, 0.25, 0.5, and 1.0 training SDs into \texttt{age}, \texttt{balance}, \texttt{day}, \texttt{campaign}, and \texttt{previous} while keeping \texttt{pdays} fixed so -1 retains its meaning separates smooth models from threshold trees (Figure~14, top). Under s = 1.0 noise, Logistic regression keeps 100.8\% of clean macro-F1 from 0.6112 to 0.6160 with PR-AUC near 0.408 to 0.405. Naive Bayes keeps 98.9\% from 0.6538 to 0.6468 with PR-AUC steady near 0.347, while k-NN holds 98.2\% from 0.6270 to 0.6155 as PR-AUC dips from 0.298 to 0.263. Tree models suffer much steeper losses because perturbed inputs cross hard split thresholds: Random forest falls to 0.6320 or 91.0\% retained with PR-AUC dropping from 0.422 to 0.312, Decision tree drops to 0.6375 or 91.4\%, and Gradient Boosting falls to 0.6096 or 92.1\% as PR-AUC drops from 0.433 to 0.247. At s = 1.0, Naive Bayes overtakes every tree model on macro-F1.
+
+Paired bootstrapping compares the top two validation macro-F1 models, Decision tree as A and Random forest as B, with individual validation clients resampled B = 2,000 times (Figure~14, bottom). On macro-F1, the observed difference A - B is +0.0032 with a 95\% percentile CI of [-0.0074, +0.0138], and 72.85\% of resamples favour Decision tree; because the interval includes zero, validation data does not support claiming that Decision tree beats Random forest on macro-F1. On PR-AUC, the difference is -0.0196 with a 95\% interval of [-0.0401, +0.0004] and 97.15\% favouring Random forest, which gives borderline evidence for stronger probability ranking. This bootstrap measures only validation sampling noise conditional on two fixed models and leaves out both temporal drift and training refit variance, where Decision tree is far noisier.
+
+\subsection{Limitations and threats to validity}
+
+\begin{table}[H]
+\centering
+\caption{Grid-boundary check (training-set CV only; frozen models unchanged).}
+\resizebox{\textwidth}{!}{\tablefile{appendix_grid_boundary.tex}}
+\end{table}
+A central data limitation comes from \texttt{bank-full.csv} omitting calendar years across the 2008 to 2010 campaigns: stratified splitting blends records across years and cannot measure temporal drift, while absent client IDs make it impossible to rule out repeat clients appearing in both training and evaluation sets. Campaign features such as May and June \texttt{contact = "unknown"} may also change in future campaigns. A second limitation is that tuning exclusively on 0.5-cutoff macro-F1 favoured balanced trees and Naive Bayes over stronger probability rankers such as Logistic regression, Gradient Boosting, and AdaBoost whose optimal cutoffs sit below 0.5.
+
+To test whether search limits distorted Q2 and Q4 selection, eight hyperparameters slightly beyond the original grid edges were run on training-only 5-fold CV without altering any frozen model (Table~14). Every CV macro-F1 gain lies inside one fold SD: \texttt{tree} with \texttt{ccp\_alpha} = 0.002 adds +0.0091 against 0.0327 SD; \texttt{gradient\_boosting} with learning rate 0.5 or 600 estimators adds +0.0055 against 0.0069 SD; \texttt{knn} at k = 3 adds +0.0030 against 0.0124 SD; \texttt{adaboost} at learning rate 1.5 adds +0.0028 against 0.0124 SD and 0.0000 at 600 estimators; \texttt{random\_forest} at \texttt{max\_features} = 0.8 adds +0.0024 against 0.0095 SD; and \texttt{naive\_bayes} at smoothing = $10^{-12}$ adds 0.0000. Pushing past those grid edges actually lowers CV PR-AUC for k-NN from 0.2656 to 0.2311, Decision tree from 0.3700 to 0.3497, Random forest from 0.3978 to 0.3930, and Gradient Boosting from 0.3906 to 0.3586 and 0.3642, so wider grids would only overfit the 0.5 cutoff. Reusing a single validation split across comparison, diagnostics, robustness, and weight calibration also adds mild optimism checked in Q5e, while Q3 accuracy remains bounded by the \$500,001 cap, missing dwelling details, extreme block ratios, and the five \texttt{ISLAND} rows.
+
+%=====================================================================
+\section{Final model-selection rationale and test-set evaluation}
+%=====================================================================
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{q5_weight_sensitivity.pdf}
+\caption{Weighted multi-criteria score as the performance weight varies.}
+\end{figure}
+Table~\ref{tab:q5_mc} reports the multi-criteria evaluation from \texttt{q5\_multicriteria.csv} frozen prior to touching the test set. Five criteria are combined after min-max scaling each column to [0, 1]: validation macro-F1 receives weight 0.40 as the primary accuracy criterion, retained macro-F1 under s = 1.0 noise receives 0.20 to guard against noisy inputs, train plus inference cost on inverted log10 seconds receives 0.15, interpretability on a 1 to 5 scale receives 0.15, and simplicity on a 1 to 5 scale receives 0.10 so the non-accuracy weights encourage fast and readable models.
+
+Ordinal interpretability and simplicity scores reflect fitted model sizes. Logistic regression at 4 and 5 holds 48 weights plus an intercept with additive effects, while Naive Bayes at 4 and 5 stores per-class means and variances for 48 inputs with inspectable log-odds tempered slightly by its independence assumption. Decision tree scores 3 and 4 with 23 leaves and depth 9, which gives readable paths alongside higher fold variance. For k-NN, scores of 2 and 4 reflect a simple algorithm retaining all 27,126 training rows with opaque 48-dimensional neighbours, whereas Random forest at 200 trees and 510,220 nodes and Gradient Boosting at 300 trees and 4,360 nodes score 2 and 3 because ensemble size reduces transparency. Under these weights, Naive Bayes ranks first at 0.759, ahead of Decision tree at 0.663 and Logistic regression at 0.589.
+
+\begin{table}[H]
+\centering
+\caption{Pre-registered multi-criteria scoring on validation candidates (Q5d, \texttt{q5\_multicriteria.csv}).}
+\label{tab:q5_mc}
+\small
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lccccccccccr}
+\toprule
+Model & Perf. & Norm. & Rob. & Norm. & Cost s & Norm. & Interp. & Norm. & Simp. & Norm. & Score \\
+\midrule
+Naive Bayes         & 0.6538 & 0.493 & 0.9893 & 0.810 & 0.217  & 1.000 & 4 & 1.0 & 5 & 1.0 & \textbf{0.759} \\
+Decision tree       & 0.6976 & 1.000 & 0.9137 & 0.037 & 0.372  & 0.869 & 3 & 0.5 & 4 & 0.5 & 0.663 \\
+Logistic regression & 0.6112 & 0.000 & 1.0080 & 1.000 & 0.291  & 0.929 & 4 & 1.0 & 5 & 1.0 & 0.589 \\
+Random forest       & 0.6945 & 0.963 & 0.9101 & 0.000 & 12.214 & 0.027 & 2 & 0.0 & 3 & 0.0 & 0.389 \\
+k-NN                & 0.6270 & 0.183 & 0.9817 & 0.732 & 0.710  & 0.714 & 2 & 0.0 & 4 & 0.5 & 0.377 \\
+Gradient Boosting   & 0.6616 & 0.584 & 0.9214 & 0.115 & 13.637 & 0.000 & 2 & 0.0 & 3 & 0.0 & 0.257 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+Sensitivity checks support the same ranking. Scaling one weight at a time by 0, 0.5, 1.5, or 2.0 leaves Naive Bayes first in 17 of 20 cases without changing across cost, interpretability, or simplicity shifts; it only flips to Logistic regression when performance weight drops to zero, or to Decision tree when performance weight scales by 1.5 or 2.0 or robustness weight is zeroed. When performance weight sweeps from 0 to 1 (Figure~15), Logistic regression ranks first below 0.085, Decision tree takes over from 0.50 upward, and Naive Bayes wins across the middle 0.09 to 0.49 band containing the chosen 0.40. Across 5,000 uniform Dirichlet weight vectors, Naive Bayes wins 70.7\% of draws against 20.8\% for Logistic regression and 8.5\% for Decision tree, while the other models never place first. One methodological caveat is that min-max scaling stretches the narrow 0.9101 to 1.0080 robustness range across [0, 1] and amplifies Naive Bayes's margin over tree ensembles.
+
+\begin{table}[H]
+\centering
+\caption{Single final evaluation of all frozen candidates on the untouched test set.}
+\resizebox{\textwidth}{!}{\tablefile{q5_test_results.tex}}
+\end{table}
+Evaluating all six frozen candidates once on the untouched 9,043-row test partition (Table~16) supports the pre-registered selection and shows consistent generalisation across model families. Gaussian Naive Bayes at \texttt{var\_smoothing} = $10^{-9}$ reaches a test macro-F1 of 0.6518 against 0.6538 on validation, a -0.0020 difference, together with 0.8377 accuracy, 0.7473 ROC-AUC, 0.3465 PR-AUC, 0.4575 yes recall, and 0.3512 yes precision.
+
+The other five candidates match validation nearly as well: Decision tree shifts from 0.6976 to 0.6965 macro-F1, Random forest moves from 0.6945 to 0.6892, and Gradient Boosting changes from 0.6616 to 0.6509 while reaching the highest test PR-AUC of 0.4247 and ROC-AUC of 0.7944. Likewise, k-NN shifts from 0.6270 to 0.6199 and Logistic regression from 0.6112 to 0.6098 with top recall of 0.6267 and PR-AUC of 0.4090. Such a small validation-test gap verifies that zero test information leaked into development. Naive Bayes remains the right match when runtime and noise stability matter alongside readability and macro-F1, whereas a setting driven purely by thresholded accuracy or ranking would pick the pruned Decision tree at 0.6965 macro-F1 or Gradient Boosting and Random forest at 0.4247 and 0.4236 PR-AUC.
+
+%=====================================================================
+\section{LLM Usage Disclosure}
+%=====================================================================
+Anthropic's Claude was used in accordance with the exam policy, which permits LLM assistance only for coding, debugging, and environment setup. Table~\ref{tab:llm_usage} summarises every instance of use across the study.
+
+\begin{center}\small
+\captionof{table}{Summary of LLM usage across the project.}\label{tab:llm_usage}
+\begin{tabular}{p{1.7cm}p{2.6cm}p{5.3cm}p{5.4cm}}
+\toprule
+Date & Purpose & Prompt (summary) & How the output was used \\
+\midrule
+2026-12-02 & Understanding the assignment & Asked for a summary of the exam PDF's requirements & Read as an overview; requirements checked against the PDF \\
+2026-12-02 & Dataset options & Asked for candidate datasets with pros/cons & Final choice (Bank Marketing, California Housing) made by me \\
+2026-12-02 & Environment setup / coding & Asked for project structure, download script, requirements & Files reviewed and run by me: \texttt{src/*.py}, \texttt{requirements.txt}, \texttt{README.md} \\
+2026-12-05 & Coding & Asked for the Q1 notebook: audit code, split code, preprocessing pipeline, leakage-demo code, protocol diagram & Code reviewed and run by me; interpretation cells written by me \\
+2026-12-05 & Explanations & Asked for a step-by-step explanation (in Turkish) of the Q1 notebook, its terms and outputs & Used to understand the results; interpretation written by me \\
+2026-12-07 & Coding & Asked for the Q2--Q5 notebooks and shared modules (\texttt{src/models.py}, \texttt{src/evaluation.py}) & Code reviewed and run by me; interpretation cells written by me \\
+2026-12-07 & Report formatting & Asked for a LaTeX skeleton (section structure, figure/table includes, configuration tables) & All discussion/interpretation text written by me \\
+2026-12-07 & Debugging / checking & Asked to check all results for errors or unexpected findings; it fixed the error-example ranking in Q2e and added a grid-boundary check notebook & Fixes reviewed and re-run by me \\
+2026-12-07 & Explanations & Asked for Turkish explanation notes of the Q1--Q5 outputs and terminology (kept outside the submission) & Used only to understand the results; all report text written by me \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The results, their discussion and the scientific interpretation in this report were written by me; LLM output was reviewed, run and checked before use.
+
+%=====================================================================
+\section{References and reproducibility appendix}\label{sec:repro}
+%=====================================================================
+\begin{verbatim}
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt        # exact versions: requirements-lock.txt
+python src/download_data.py            # data + SHA-256 checksums
+python src/env_info.py
+jupyter notebook                       # run Q1 -> Q2 -> Q3 -> Q4 -> Q5 (Restart & Run All)
+\end{verbatim}
+Files: \texttt{data/splits/*.json} (fixed splits), \texttt{results/tuned/*.json} (frozen hyperparameters and selection rule),
+\texttt{results/tables}, \texttt{results/figures}, \texttt{data/raw/CHECKSUMS.txt}.
+
+\begin{thebibliography}{9}
+\bibitem{moro2011} S.~Moro, R.~Laureano and P.~Cortez. Using Data Mining for Bank Direct Marketing: An Application of the CRISP-DM Methodology. \emph{Proc.\ European Simulation and Modelling Conference (ESM'2011)}, pp.\ 117-121, 2011.
+\bibitem{geron} A.~Géron. \emph{Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow}, 2nd ed., O'Reilly, 2019. Dataset: \url{https://github.com/ageron/handson-ml2}.
+\bibitem{pace} R.~K.~Pace and R.~Barry. Sparse spatial autoregressions. \emph{Statistics \& Probability Letters}, 33(3):291-297, 1997.
+\bibitem{sklearn} F.~Pedregosa et al. Scikit-learn: Machine Learning in Python. \emph{JMLR}, 12:2825-2830, 2011.
+\end{thebibliography}
+
+\end{document}
