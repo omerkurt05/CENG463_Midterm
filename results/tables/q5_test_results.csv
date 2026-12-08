@@ -1,0 +1,7 @@
+,accuracy,macro_f1,roc_auc,pr_auc,recall_yes,precision_yes,validation macro_f1,selected
+Logistic regression,0.7535,0.6098,0.7712,0.409,0.6267,0.2655,0.6112,
+Naive Bayes,0.8377,0.6518,0.7473,0.3465,0.4575,0.3512,0.6538,◀ selected
+k-NN,0.8875,0.6199,0.6922,0.2916,0.207,0.5516,0.627,
+Decision tree,0.8618,0.6965,0.7612,0.3865,0.5293,0.4268,0.6976,
+Random forest,0.8792,0.6892,0.7904,0.4236,0.4159,0.4814,0.6945,
+Gradient Boosting,0.891,0.6509,0.7944,0.4247,0.2637,0.5741,0.6616,

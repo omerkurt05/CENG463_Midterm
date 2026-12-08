@@ -1,0 +1,5 @@
+,accuracy,macro_f1,roc_auc,pr_auc,train_time_s,inference_time_s
+Dummy (majority),0.883,0.4689,0.5,0.117,0.0832,0.0393
+Logistic regression,0.7549,0.6112,0.7698,0.4084,0.1254,0.0456
+Naive Bayes,0.8393,0.6538,0.7463,0.3466,0.0879,0.0486
+k-NN,0.8861,0.627,0.7027,0.2981,0.0772,0.4167

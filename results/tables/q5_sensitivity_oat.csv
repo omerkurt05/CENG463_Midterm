@@ -1,0 +1,21 @@
+criterion changed,factor,winner,margin to 2nd
+performance,0.0,Logistic regression,0.046
+performance,0.5,Naive Bayes,0.089
+performance,1.5,Decision tree,0.004
+performance,2.0,Decision tree,0.076
+robustness,0.0,Decision tree,0.073
+robustness,0.5,Naive Bayes,0.021
+robustness,1.5,Naive Bayes,0.137
+robustness,2.0,Naive Bayes,0.11
+interpretability,0.0,Naive Bayes,0.025
+interpretability,0.5,Naive Bayes,0.063
+interpretability,1.5,Naive Bayes,0.124
+interpretability,2.0,Naive Bayes,0.148
+cost,0.0,Naive Bayes,0.09
+cost,0.5,Naive Bayes,0.093
+cost,1.5,Naive Bayes,0.099
+cost,2.0,Naive Bayes,0.101
+simplicity,0.0,Naive Bayes,0.051
+simplicity,0.5,Naive Bayes,0.075
+simplicity,1.5,Naive Bayes,0.115
+simplicity,2.0,Naive Bayes,0.133

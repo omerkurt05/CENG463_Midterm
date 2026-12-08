@@ -1,0 +1,14 @@
+,OLS,Ridge (alpha=56.2),Lasso (alpha=100)
+longitude,-50091.0,-44806.0,-47794.0
+latitude,-51165.0,-45670.0,-49044.0
+housing_median_age,13870.0,13969.0,13774.0
+total_rooms,-10860.0,-9269.0,-9034.0
+total_bedrooms,33512.0,30875.0,31930.0
+population,-40842.0,-39654.0,-40101.0
+households,23344.0,23344.0,22418.0
+median_income,75043.0,74552.0,74616.0
+ocean_proximity_<1H OCEAN,-998.0,8713.0,0.0
+ocean_proximity_INLAND,-40216.0,-33426.0,-40264.0
+ocean_proximity_ISLAND,37842.0,873.0,0.0
+ocean_proximity_NEAR BAY,-2841.0,7482.0,-0.0
+ocean_proximity_NEAR OCEAN,6214.0,16358.0,7034.0

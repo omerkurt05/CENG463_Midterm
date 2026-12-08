@@ -1,0 +1,18 @@
+column,type,n_unique,NaN,'unknown',sentinel -1,min,Q1,median,Q3,max,IQR outliers,documentation
+age,numeric,77,0,0,0,18,33.0,39.0,48.0,95,487,client age (years)
+job,categorical,12,0,288,0,,,mode: blue-collar (9732),,rarest: unknown (288),,type of job
+marital,categorical,3,0,0,0,,,mode: married (27214),,rarest: divorced (5207),,'divorced' = divorced or widowed
+education,categorical,4,0,1857,0,,,mode: secondary (23202),,rarest: unknown (1857),,education level
+default,binary,2,0,0,0,,,mode: no (44396),,rarest: yes (815),,has credit in default?
+balance,numeric,7168,0,0,0,-8019,72.0,448.0,1428.0,102127,4729,average yearly balance (EUR)
+housing,binary,2,0,0,0,,,mode: yes (25130),,rarest: no (20081),,has housing loan?
+loan,binary,2,0,0,0,,,mode: no (37967),,rarest: yes (7244),,has personal loan?
+contact,categorical,3,0,13020,0,,,mode: cellular (29285),,rarest: telephone (2906),,contact communication type
+day,numeric,31,0,0,0,1,8.0,16.0,21.0,31,0,last contact day of month (no year recorded)
+month,categorical,12,0,0,0,,,mode: may (13766),,rarest: dec (214),,last contact month (no year recorded)
+duration,numeric,1573,0,0,0,0,103.0,180.0,319.0,4918,3235,last call duration (s); known only after the call
+campaign,numeric,48,0,0,0,1,1.0,2.0,3.0,63,3064,contacts in this campaign (incl. last)
+pdays,numeric,559,0,0,36954,-1,133.0,-1.0,327.0,871,49,days since previous campaign contact; -1 = never contacted
+previous,numeric,41,0,0,0,0,0.0,0.0,0.0,275,8257,contacts before this campaign
+poutcome,categorical,4,0,36959,0,,,mode: unknown (36959),,rarest: success (1511),,outcome of previous campaign
+y,binary,2,0,0,0,,,mode: no (39922),,rarest: yes (5289),,TARGET: subscribed a term deposit?

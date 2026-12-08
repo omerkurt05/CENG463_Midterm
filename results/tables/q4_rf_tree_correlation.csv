@@ -1,0 +1,4 @@
+max_features,mean pairwise tree correlation,mean single-tree val PR-AUC,forest val PR-AUC,forest val macro-F1
+1.0 (plain bagging),0.3905,0.2508,0.3966,0.6884
+0.5,0.3422,0.2517,0.4196,0.6913
+sqrt (≈7 of 48),0.2991,0.258,0.4297,0.6885

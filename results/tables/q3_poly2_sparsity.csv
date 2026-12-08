@@ -1,0 +1,3 @@
+model,selected alpha,CV RMSE,n coefficients,exactly zero
+Ridge,1000.0,68077.63,49,0
+Lasso,1000.0,67352.61,49,26

@@ -1,0 +1,6 @@
+,macro_f1,accuracy,pr_auc,roc_auc,recall_yes,precision_yes,train_time_s,inference_time_s
+Decision tree,0.6976,0.862,0.4028,0.7748,0.5331,0.4279,0.1941,0.0441
+Random forest,0.6945,0.8787,0.4224,0.7906,0.4367,0.4798,7.5496,0.255
+AdaBoost,0.6228,0.8949,0.4253,0.7873,0.1947,0.6776,4.1444,0.4491
+Gradient Boosting,0.6616,0.8929,0.4325,0.8018,0.2826,0.5886,7.9818,0.0755
+naive_bayes (Q2 reference),0.6538,0.8393,0.3466,0.7463,0.4584,0.3553,0.0898,0.0497

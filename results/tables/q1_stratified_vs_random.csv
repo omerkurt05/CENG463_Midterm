@@ -1,0 +1,9 @@
+n,sampling,mean,p95,worst,min_positives (worst case)
+45211,random,0.348,0.643,1.02,977
+45211,stratified,0.002,0.002,0.002,1058
+5000,random,1.004,1.962,3.74,80
+5000,stratified,0.028,0.06,0.06,106
+1000,random,2.36,4.505,8.3,10
+1000,stratified,0.136,0.3,0.3,18
+300,random,4.28,8.0,12.667,1
+300,stratified,0.494,1.0,1.0,4

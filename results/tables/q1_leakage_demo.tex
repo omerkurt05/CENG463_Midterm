@@ -1,0 +1,12 @@
+\begin{tabular}{lrrrrrr}
+\toprule
+ & CV macro-F1 & CV PR-AUC & CV PR-AUC sd & Val macro-F1 & Val PR-AUC & CV - Val (PR-AUC) \\
+condition &  &  &  &  &  &  \\
+\midrule
+V0 valid & 0.601 & 0.399 & 0.016 & 0.619 & 0.413 & -0.014 \\
+INVALID-A global preprocessing & 0.601 & 0.399 & 0.016 & 0.619 & 0.413 & -0.014 \\
+V1 valid target enc. & 0.617 & 0.429 & 0.018 & 0.641 & 0.456 & -0.027 \\
+INVALID-B leaky target enc. & 0.652 & 0.467 & 0.015 & 0.657 & 0.451 & 0.016 \\
+INVALID-C uses duration & 0.697 & 0.554 & 0.021 & 0.701 & 0.556 & -0.001 \\
+\bottomrule
+\end{tabular}

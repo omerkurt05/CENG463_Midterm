@@ -1,0 +1,5 @@
+model,best params,CV RMSE,CV RMSE sd,tuning time (s)
+Ridge,"{""alpha"": 56.23413251903491}",69165.2,777.0,4.6
+Lasso,"{""alpha"": 100.0}",69179.1,752.8,2.2
+Decision tree,"{""max_depth"": null, ""min_samples_leaf"": 20}",59825.5,1075.1,1.0
+Random forest,"{""max_features"": 0.6, ""min_samples_leaf"": 1}",50237.5,1117.4,24.0

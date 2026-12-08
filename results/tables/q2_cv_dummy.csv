@@ -1,0 +1,2 @@
+cv_accuracy,cv_accuracy_sd,cv_macro_f1,cv_macro_f1_sd,cv_roc_auc,cv_roc_auc_sd,cv_pr_auc,cv_pr_auc_sd,cv_fit_time,cv_fit_time_sd
+0.883027,9.7423e-05,0.46894,2.74752e-05,0.5,0,0.116973,9.7423e-05,0.116376,0.00358722

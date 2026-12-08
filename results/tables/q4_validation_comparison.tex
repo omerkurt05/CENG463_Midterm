@@ -1,0 +1,11 @@
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & macro_f1 & accuracy & pr_auc & roc_auc & recall_yes & precision_yes & train_time_s & inference_time_s \\
+\midrule
+Decision tree & 0.698 & 0.862 & 0.403 & 0.775 & 0.533 & 0.428 & 0.194 & 0.044 \\
+Random forest & 0.694 & 0.879 & 0.422 & 0.791 & 0.437 & 0.480 & 7.550 & 0.255 \\
+AdaBoost & 0.623 & 0.895 & 0.425 & 0.787 & 0.195 & 0.678 & 4.144 & 0.449 \\
+Gradient Boosting & 0.662 & 0.893 & 0.432 & 0.802 & 0.283 & 0.589 & 7.982 & 0.075 \\
+naive_bayes (Q2 reference) & 0.654 & 0.839 & 0.347 & 0.746 & 0.458 & 0.355 & 0.090 & 0.050 \\
+\bottomrule
+\end{tabular}
