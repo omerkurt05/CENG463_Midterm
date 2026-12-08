@@ -1,0 +1,11 @@
+OS: Windows-11-10.0.26200-SP0
+CPU: AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD (16 logical cores)
+Python: 3.13.7
+Global random seed: 42
+numpy: 2.5.5
+pandas: 3.1.2
+scikit-learn: 1.9.1
+scipy: 1.18.1
+matplotlib: 3.11.2
+jupyter: 1.1.1
+ipykernel: 7.4.0
